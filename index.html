@@ -1,0 +1,1880 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>周界探索遊戲 | Perimeter Eye-Gaze Game</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans TC for crisp high-contrast legibility -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800&family=Noto+Sans+TC:wght@600;700;900&display=swap" rel="stylesheet" />
+
+  <style>
+    /* =====================================================================
+       GLOBAL ACCESSIBILITY & THEME VARIABLES
+       ===================================================================== */
+    :root {
+      --bg-main: #000000;
+      --bg-panel: #111111;
+      --bg-btn: #1c1c1c;
+      --bg-btn-hover: #2d2d2d;
+      --text-primary: #ffe600;
+      --text-secondary: #ffffff;
+      --border-color: #ffe600;
+      --accent-color: #ffe600;
+      --success-color: #00ff88;
+      --track-untraced: rgba(255, 230, 0, 0.28);
+      --shape-fill: #1a1a1a;
+      --shape-pattern: rgba(255, 255, 255, 0.08);
+    }
+
+    /* Theme: High-Contrast Yellow on Black (Default) */
+    body.theme-yellow-black {
+      --bg-main: #000000;
+      --bg-panel: #121212;
+      --bg-btn: #1f1f1f;
+      --bg-btn-hover: #333300;
+      --text-primary: #ffe600;
+      --text-secondary: #ffffff;
+      --border-color: #ffe600;
+      --accent-color: #ffe600;
+      --success-color: #00ff88;
+    }
+
+    /* Theme: White on Dark Blue */
+    body.theme-white-blue {
+      --bg-main: #071936;
+      --bg-panel: #0d2752;
+      --bg-btn: #14366e;
+      --bg-btn-hover: #1f4e99;
+      --text-primary: #ffffff;
+      --text-secondary: #dbeafe;
+      --border-color: #93c5fd;
+      --accent-color: #38bdf8;
+      --success-color: #4ade80;
+    }
+
+    /* Theme: Cyan on Black */
+    body.theme-cyan-black {
+      --bg-main: #000000;
+      --bg-panel: #0a1417;
+      --bg-btn: #102429;
+      --bg-btn-hover: #183a42;
+      --text-primary: #00f5ff;
+      --text-secondary: #e0ffff;
+      --border-color: #00f5ff;
+      --accent-color: #00f5ff;
+      --success-color: #39ff14;
+    }
+
+    /* Theme: Realistic Classroom */
+    body.theme-realistic {
+      --bg-main: #1c1917;
+      --bg-panel: #292524;
+      --bg-btn: #44403c;
+      --bg-btn-hover: #57534e;
+      --text-primary: #fef08a;
+      --text-secondary: #fafaf9;
+      --border-color: #f59e0b;
+      --accent-color: #facc15;
+      --success-color: #4ade80;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: none !important; /* Hide native cursor everywhere for custom Eye Cursor */
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-main);
+      color: var(--text-primary);
+      font-family: 'Noto Sans TC', 'Inter', system-ui, -apple-system, sans-serif;
+      touch-action: none;
+    }
+
+    /* Accessible High-Contrast Interactive Buttons */
+    .gaze-btn {
+      background-color: var(--bg-btn);
+      color: var(--text-primary);
+      border: 3px solid var(--border-color);
+      border-radius: 16px;
+      font-weight: 800;
+      transition: transform 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+      position: relative;
+      overflow: hidden;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+    }
+
+    .gaze-btn:hover,
+    .gaze-btn.gaze-hover {
+      background-color: var(--bg-btn-hover);
+      transform: scale(1.04);
+      box-shadow: 0 0 20px var(--accent-color);
+    }
+
+    .gaze-btn.active-level {
+      background-color: var(--accent-color);
+      color: #000000;
+      border-color: #ffffff;
+      box-shadow: 0 0 18px var(--accent-color);
+    }
+
+    .gaze-btn.primary-action {
+      background-color: var(--accent-color);
+      color: #000000;
+      border-color: #ffffff;
+    }
+
+    .gaze-btn.primary-action:hover,
+    .gaze-btn.primary-action.gaze-hover {
+      filter: brightness(1.1);
+      transform: scale(1.05);
+      box-shadow: 0 0 28px var(--accent-color);
+    }
+
+    /* Dwell fill overlay inside buttons */
+    .dwell-fill-bar {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      height: 6px;
+      width: 0%;
+      background-color: var(--success-color);
+      pointer-events: none;
+      transition: width 0.05s linear;
+    }
+
+    /* Custom High-Visibility SVG Eye Cursor */
+    #eye-cursor {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 92px;
+      height: 92px;
+      pointer-events: none;
+      z-index: 99999;
+      transform: translate(-50%, -50%);
+      will-change: transform;
+      filter: drop-shadow(0 0 8px rgba(0, 0, 0, 0.9));
+      transition: opacity 0.2s ease;
+    }
+
+    #eye-cursor.dwelling #eye-iris {
+      r: 13;
+      fill: #00ff88;
+    }
+
+    #eye-cursor.dwelling #eye-outer-glow {
+      opacity: 0.9;
+    }
+
+    /* Range Slider Styling for Accessibility */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 16px;
+      border-radius: 999px;
+      background: #333;
+      border: 2px solid var(--border-color);
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: var(--accent-color);
+      border: 3px solid #ffffff;
+    }
+
+    /* Subtle pulse animation for feedback badges */
+    @keyframes pulseBadge {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+    .animate-pulse-badge {
+      animation: pulseBadge 1.4s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="theme-yellow-black flex flex-col h-screen w-screen overflow-hidden">
+
+  <!-- =====================================================================
+       CUSTOM HIGH-VISIBILITY SVG EYE CURSOR
+       ===================================================================== -->
+  <div id="eye-cursor" aria-hidden="true" style="left: -100px; top: -100px;">
+    <svg viewBox="0 0 100 100" width="92" height="92">
+      <!-- Outer Glow Ring -->
+      <circle id="eye-outer-glow" cx="50" cy="50" r="44" fill="none" stroke="#00ff88" stroke-width="4" opacity="0.25" />
+      <!-- Dwell Progress Background Track -->
+      <circle cx="50" cy="50" r="38" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="7" />
+      <!-- Dwell Progress Active Ring -->
+      <circle id="eye-progress-ring" cx="50" cy="50" r="38" fill="none" stroke="#00ff88" stroke-width="8"
+              stroke-linecap="round"
+              stroke-dasharray="238.76"
+              stroke-dashoffset="238.76"
+              transform="rotate(-90 50 50)" />
+      <!-- Eye Sclera (Almond Shape) -->
+      <path d="M 18 50 Q 50 24 82 50 Q 50 76 18 50 Z" fill="#ffffff" stroke="#000000" stroke-width="4" />
+      <!-- Eye Iris -->
+      <circle id="eye-iris" cx="50" cy="50" r="11" fill="#0ea5e9" stroke="#000000" stroke-width="2.5" />
+      <!-- Eye Pupil -->
+      <circle cx="50" cy="50" r="5.5" fill="#000000" />
+      <!-- Catchlight -->
+      <circle cx="53.5" cy="46.5" r="2.2" fill="#ffffff" />
+    </svg>
+  </div>
+
+  <!-- =====================================================================
+       START OVERLAY (AUDIO & TTS UNLOCK)
+       ===================================================================== -->
+  <div id="start-overlay" class="fixed inset-0 z-50 flex items-center justify-center p-4" style="background: rgba(0,0,0,0.95);">
+    <div class="w-full max-w-2xl rounded-3xl p-8 md:p-10 text-center flex flex-col items-center gap-6"
+         style="background-color: var(--bg-panel); border: 4px solid var(--border-color); box-shadow: 0 0 40px rgba(255,230,0,0.25);">
+      <!-- Eye & Perimeter Icon -->
+      <div class="w-24 h-24 rounded-full flex items-center justify-center" style="border: 4px solid var(--accent-color); background: rgba(255,230,0,0.12);">
+        <svg viewBox="0 0 64 64" width="58" height="58" fill="none">
+          <rect x="10" y="10" width="44" height="44" rx="6" stroke="#ffe600" stroke-width="6" stroke-dasharray="10 6" />
+          <circle cx="32" cy="32" r="10" fill="#00ff88" />
+        </svg>
+      </div>
+
+      <div>
+        <h1 class="text-3xl md:text-5xl font-black tracking-wide mb-3" style="color: var(--text-primary);">
+          周界探索遊戲
+        </h1>
+        <p class="text-xl md:text-2xl font-bold" style="color: var(--text-secondary);">
+          Perimeter Eye-Gaze Learning Game
+        </p>
+      </div>
+
+      <p class="text-lg md:text-xl leading-relaxed max-w-xl" style="color: var(--text-secondary);">
+        用眼睛凝視或移動游標，一起認識圖形外圍的「周界」！<br/>
+        <span class="opacity-90 text-base md:text-lg">Use eye gaze or cursor to explore the outer boundary (Perimeter) of shapes across 3 fun levels.</span>
+      </p>
+
+      <button id="btn-start-game" data-dwellable="true"
+              class="gaze-btn primary-action text-2xl md:text-3xl px-12 py-6 rounded-2xl mt-2 w-full sm:w-auto">
+        <span>▶ 開始遊戲 / Start Game</span>
+        <div class="dwell-fill-bar"></div>
+      </button>
+
+      <p class="text-sm md:text-base opacity-80" style="color: var(--text-secondary);">
+        支援眼動凝視自動選取及滑鼠/觸控點擊 • Supports Eye-Gaze Dwell & Click/Tap
+      </p>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       TOP STEP-NAVIGATION BAR
+       ===================================================================== -->
+  <header class="w-full shrink-0 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 z-30"
+          style="background-color: var(--bg-panel); border-bottom: 3px solid var(--border-color);">
+    <!-- Level Navigation Buttons -->
+    <nav class="flex items-center gap-2 flex-wrap" aria-label="Level Navigation">
+      <button id="nav-lvl-1" data-dwellable="true" data-level="1"
+              class="gaze-btn active-level px-3.5 py-2.5 text-base md:text-lg">
+        <span class="lvl-check hidden text-xl">✓</span>
+        <span id="lbl-lvl-1">第1關：認識周界</span>
+        <div class="dwell-fill-bar"></div>
+      </button>
+      <button id="nav-lvl-2" data-dwellable="true" data-level="2"
+              class="gaze-btn px-3.5 py-2.5 text-base md:text-lg">
+        <span class="lvl-check hidden text-xl">✓</span>
+        <span id="lbl-lvl-2">第2關：尋找每條邊</span>
+        <div class="dwell-fill-bar"></div>
+      </button>
+      <button id="nav-lvl-3" data-dwellable="true" data-level="3"
+              class="gaze-btn px-3.5 py-2.5 text-base md:text-lg">
+        <span class="lvl-check hidden text-xl">✓</span>
+        <span id="lbl-lvl-3">第3關：沿周界走一圈</span>
+        <div class="dwell-fill-bar"></div>
+      </button>
+    </nav>
+
+    <!-- Utility Controls -->
+    <div class="flex items-center gap-2 flex-wrap">
+      <button id="btn-lang" data-dwellable="true" class="gaze-btn px-3 py-2.5 text-base md:text-lg" title="Switch Language">
+        <span>🌐 <span id="lbl-lang-btn">雙語</span></span>
+        <div class="dwell-fill-bar"></div>
+      </button>
+      <button id="btn-replay-audio" data-dwellable="true" class="gaze-btn px-3 py-2.5 text-base md:text-lg" title="Replay Audio (Space / R)">
+        <span>🔊 <span id="lbl-replay-btn">重播語音</span></span>
+        <div class="dwell-fill-bar"></div>
+      </button>
+      <button id="btn-new-shape" data-dwellable="true" class="gaze-btn px-3 py-2.5 text-base md:text-lg" title="New Random Shape">
+        <span>🔄 <span id="lbl-new-shape-btn">換個圖形</span></span>
+        <div class="dwell-fill-bar"></div>
+      </button>
+      <button id="btn-settings" data-dwellable="true" class="gaze-btn px-3.5 py-2.5 text-base md:text-lg" title="Settings">
+        <span>⚙️ <span id="lbl-settings-btn">設定</span></span>
+        <div class="dwell-fill-bar"></div>
+      </button>
+    </div>
+  </header>
+
+  <!-- =====================================================================
+       PROMPT & STATUS BANNER
+       ===================================================================== -->
+  <section class="w-full shrink-0 px-4 py-2 flex flex-wrap items-center justify-between gap-2 z-20"
+           style="background-color: var(--bg-main); border-bottom: 2px solid rgba(255,255,255,0.15);">
+    <div class="flex items-center gap-3 flex-1 min-w-[260px]">
+      <span id="shape-badge" class="px-3.5 py-1.5 rounded-xl font-black text-lg md:text-xl shrink-0"
+            style="background-color: var(--accent-color); color: #000000;">
+        正方形 Square
+      </span>
+      <p id="prompt-text" class="text-lg md:text-2xl font-bold leading-snug" style="color: var(--text-secondary);">
+        請凝視圖形外圍的周界！
+      </p>
+    </div>
+
+    <!-- Live Progress / Status Badge -->
+    <div id="status-badge" class="px-4 py-1.5 rounded-xl font-black text-lg md:text-xl shrink-0"
+         style="background-color: var(--bg-panel); border: 3px solid var(--border-color); color: var(--text-primary);">
+      準備就緒
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       MAIN GAME CANVAS STAGE
+       ===================================================================== -->
+  <main id="stage-container" class="relative flex-1 w-full overflow-hidden flex items-center justify-center">
+    <canvas id="game-canvas" class="block w-full h-full"></canvas>
+
+    <!-- Gentle Center-Warning Toast (when hovering inside the middle of the shape) -->
+    <div id="center-hint-toast"
+         class="pointer-events-none fixed bottom-24 left-1/2 -translate-x-1/2 px-6 py-3 rounded-2xl font-black text-lg md:text-xl text-center transition-opacity duration-300 opacity-0 z-30"
+         style="background-color: #b91c1c; color: #ffffff; border: 3px solid #fef08a; box-shadow: 0 6px 24px rgba(0,0,0,0.8);">
+      這是圖形的中間，請看外圍的邊線（周界）！
+    </div>
+
+    <!-- Level 3 Quick Path-Width Adjust Bar -->
+    <div id="level3-width-bar"
+         class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-2xl flex flex-wrap items-center justify-center gap-2 max-w-[96vw]"
+         style="background-color: var(--bg-panel); border: 3px solid var(--border-color); box-shadow: 0 4px 20px rgba(0,0,0,0.75);">
+      <span id="lbl-quick-width" class="font-extrabold text-base md:text-lg mr-1" style="color: var(--text-primary);">
+        路徑寬度：
+      </span>
+      <button data-dwellable="true" data-path-preset="28" class="gaze-btn quick-width-btn px-3 py-1.5 text-sm md:text-base">
+        <span data-i18n-preset="narrow">細 28px</span>
+        <div class="dwell-fill-bar"></div>
+      </button>
+      <button data-dwellable="true" data-path-preset="48" class="gaze-btn quick-width-btn px-3 py-1.5 text-sm md:text-base">
+        <span data-i18n-preset="medium">中 48px</span>
+        <div class="dwell-fill-bar"></div>
+      </button>
+      <button data-dwellable="true" data-path-preset="72" class="gaze-btn quick-width-btn px-3 py-1.5 text-sm md:text-base">
+        <span data-i18n-preset="wide">寬 72px</span>
+        <div class="dwell-fill-bar"></div>
+      </button>
+      <button data-dwellable="true" data-path-preset="100" class="gaze-btn quick-width-btn px-3 py-1.5 text-sm md:text-base">
+        <span data-i18n-preset="xwide">特寬 100px</span>
+        <div class="dwell-fill-bar"></div>
+      </button>
+    </div>
+
+    <!-- Level Completion Celebration Banner -->
+    <div id="celebration-panel"
+         class="hidden absolute bottom-6 left-1/2 -translate-x-1/2 z-40 w-[92vw] max-w-3xl rounded-3xl p-5 md:p-6 flex flex-col items-center gap-4 text-center"
+         style="background-color: var(--bg-panel); border: 4px solid var(--success-color); box-shadow: 0 0 36px rgba(0,255,136,0.45);">
+      <h2 id="celeb-title" class="text-2xl md:text-3xl font-black" style="color: var(--success-color);">
+        🎉 太棒了！你找到周界了！
+      </h2>
+      <p id="celeb-desc" class="text-lg md:text-xl font-bold" style="color: var(--text-secondary);">
+        發光的外圍邊線就是這個圖形的周界！
+      </p>
+      <div class="flex flex-wrap items-center justify-center gap-4 w-full mt-1">
+        <button id="btn-celeb-next-shape" data-dwellable="true" class="gaze-btn px-6 py-4 text-xl md:text-2xl">
+          <span>🔄 <span id="lbl-celeb-next-shape">下一個圖形 / Next Shape</span></span>
+          <div class="dwell-fill-bar"></div>
+        </button>
+        <button id="btn-celeb-next-level" data-dwellable="true" class="gaze-btn primary-action px-8 py-4 text-xl md:text-2xl">
+          <span>➡ <span id="lbl-celeb-next-level">下一關 / Next Level</span></span>
+          <div class="dwell-fill-bar"></div>
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- =====================================================================
+       PERSISTENT SETTINGS MODAL
+       ===================================================================== -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 md:p-6"
+       style="background: rgba(0,0,0,0.85);">
+    <div class="w-full max-w-3xl max-h-[92vh] overflow-y-auto rounded-3xl p-5 md:p-7 flex flex-col gap-5"
+         style="background-color: var(--bg-panel); border: 4px solid var(--border-color);">
+      <!-- Modal Header -->
+      <div class="flex items-center justify-between gap-4 border-b-2 pb-3" style="border-color: rgba(255,255,255,0.2);">
+        <h2 id="lbl-settings-title" class="text-2xl md:text-3xl font-black" style="color: var(--text-primary);">
+          ⚙️ 無障礙與遊戲設定 / Settings
+        </h2>
+        <button id="btn-close-settings" data-dwellable="true" class="gaze-btn primary-action px-5 py-2.5 text-lg md:text-xl">
+          <span>✕ <span id="lbl-close-btn">完成 / Done</span></span>
+          <div class="dwell-fill-bar"></div>
+        </button>
+      </div>
+
+      <!-- 1. Dwell Time -->
+      <div class="p-4 rounded-2xl flex flex-col gap-2" style="background: rgba(255,255,255,0.05); border: 2px solid rgba(255,255,255,0.15);">
+        <div class="flex items-center justify-between">
+          <label for="slider-dwell" class="text-lg md:text-xl font-bold" style="color: var(--text-primary);">
+            ⏱️ 凝視時間 / Dwell Time
+          </label>
+          <span id="val-dwell" class="text-xl font-black px-3 py-1 rounded-lg" style="background: var(--accent-color); color: #000;">1.5s</span>
+        </div>
+        <div class="flex items-center gap-3 mt-1">
+          <button id="btn-dwell-minus" data-dwellable="true" class="gaze-btn px-4 py-2 text-xl">−<div class="dwell-fill-bar"></div></button>
+          <input id="slider-dwell" type="range" min="0.5" max="5.0" step="0.5" value="1.5" />
+          <button id="btn-dwell-plus" data-dwellable="true" class="gaze-btn px-4 py-2 text-xl">+<div class="dwell-fill-bar"></div></button>
+        </div>
+      </div>
+
+      <!-- 2. Moving Path Width -->
+      <div class="p-4 rounded-2xl flex flex-col gap-3" style="background: rgba(255,255,255,0.05); border: 2px solid rgba(255,255,255,0.15);">
+        <div class="flex items-center justify-between">
+          <label for="slider-path-width" class="text-lg md:text-xl font-bold" style="color: var(--text-primary);">
+            📏 周界路徑寬度 / Moving Path Width
+          </label>
+          <span id="val-path-width" class="text-xl font-black px-3 py-1 rounded-lg" style="background: var(--accent-color); color: #000;">48px</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <button id="btn-width-minus" data-dwellable="true" class="gaze-btn px-4 py-2 text-xl">−<div class="dwell-fill-bar"></div></button>
+          <input id="slider-path-width" type="range" min="24" max="104" step="4" value="48" />
+          <button id="btn-width-plus" data-dwellable="true" class="gaze-btn px-4 py-2 text-xl">+<div class="dwell-fill-bar"></div></button>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button data-dwellable="true" data-path-preset="28" class="gaze-btn settings-width-btn px-3.5 py-2 text-base">細 Narrow (28px)<div class="dwell-fill-bar"></div></button>
+          <button data-dwellable="true" data-path-preset="48" class="gaze-btn settings-width-btn px-3.5 py-2 text-base">中 Medium (48px)<div class="dwell-fill-bar"></div></button>
+          <button data-dwellable="true" data-path-preset="72" class="gaze-btn settings-width-btn px-3.5 py-2 text-base">寬 Wide (72px)<div class="dwell-fill-bar"></div></button>
+          <button data-dwellable="true" data-path-preset="100" class="gaze-btn settings-width-btn px-3.5 py-2 text-base">特寬 Extra Wide (100px)<div class="dwell-fill-bar"></div></button>
+        </div>
+      </div>
+
+      <!-- 3. Object Size -->
+      <div class="p-4 rounded-2xl flex flex-col gap-2" style="background: rgba(255,255,255,0.05); border: 2px solid rgba(255,255,255,0.15);">
+        <div class="flex items-center justify-between">
+          <label for="slider-size" class="text-lg md:text-xl font-bold" style="color: var(--text-primary);">
+            🔍 圖形大小 / Object Size
+          </label>
+          <span id="val-size" class="text-xl font-black px-3 py-1 rounded-lg" style="background: var(--accent-color); color: #000;">100%</span>
+        </div>
+        <div class="flex items-center gap-3 mt-1">
+          <button id="btn-size-minus" data-dwellable="true" class="gaze-btn px-4 py-2 text-xl">−<div class="dwell-fill-bar"></div></button>
+          <input id="slider-size" type="range" min="75" max="150" step="5" value="100" />
+          <button id="btn-size-plus" data-dwellable="true" class="gaze-btn px-4 py-2 text-xl">+<div class="dwell-fill-bar"></div></button>
+        </div>
+      </div>
+
+      <!-- 4. Color & Contrast Theme + Custom Perimeter Highlight Color -->
+      <div class="p-4 rounded-2xl flex flex-col gap-3" style="background: rgba(255,255,255,0.05); border: 2px solid rgba(255,255,255,0.15);">
+        <div class="text-lg md:text-xl font-bold" style="color: var(--text-primary);">
+          🎨 色彩與對比模式 / Color & Contrast
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button data-dwellable="true" data-theme="yellow-black" class="gaze-btn theme-btn px-4 py-3 text-base md:text-lg">
+            黑底黃字高對比 / Yellow on Black<div class="dwell-fill-bar"></div>
+          </button>
+          <button data-dwellable="true" data-theme="white-blue" class="gaze-btn theme-btn px-4 py-3 text-base md:text-lg">
+            深藍底白字 / White on Dark Blue<div class="dwell-fill-bar"></div>
+          </button>
+          <button data-dwellable="true" data-theme="cyan-black" class="gaze-btn theme-btn px-4 py-3 text-base md:text-lg">
+            黑底青色 / Cyan on Black<div class="dwell-fill-bar"></div>
+          </button>
+          <button data-dwellable="true" data-theme="realistic" class="gaze-btn theme-btn px-4 py-3 text-base md:text-lg">
+            真實質感模式 / Realistic Classroom<div class="dwell-fill-bar"></div>
+          </button>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/15">
+          <span class="text-base md:text-lg font-bold" style="color: var(--text-secondary);">
+            自訂周界高亮顏色 / Custom Perimeter Color:
+          </span>
+          <div class="flex items-center gap-2">
+            <input id="input-custom-color" type="color" value="#ffe600" class="w-12 h-10 rounded-lg border-2 border-white bg-transparent" />
+            <button id="btn-reset-color" data-dwellable="true" class="gaze-btn px-3 py-1.5 text-sm">
+              預設 / Default<div class="dwell-fill-bar"></div>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. Language -->
+      <div class="p-4 rounded-2xl flex flex-col gap-3" style="background: rgba(255,255,255,0.05); border: 2px solid rgba(255,255,255,0.15);">
+        <div class="text-lg md:text-xl font-bold" style="color: var(--text-primary);">
+          🌐 語言 / Language
+        </div>
+        <div class="grid grid-cols-3 gap-2.5">
+          <button data-dwellable="true" data-lang="zh" class="gaze-btn lang-btn px-3 py-3 text-base md:text-lg">繁體中文<div class="dwell-fill-bar"></div></button>
+          <button data-dwellable="true" data-lang="en" class="gaze-btn lang-btn px-3 py-3 text-base md:text-lg">English<div class="dwell-fill-bar"></div></button>
+          <button data-dwellable="true" data-lang="bi" class="gaze-btn lang-btn px-3 py-3 text-base md:text-lg">中英雙語<div class="dwell-fill-bar"></div></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MAIN APPLICATION SCRIPT
+       ===================================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* ===================================================================
+         1. SETTINGS & PERSISTENCE (localStorage)
+         =================================================================== */
+      const STORAGE_KEY = 'perimeterEyeGazeSettings_v1';
+      const DEFAULT_SETTINGS = {
+        dwellTime: 1.5,          // seconds (0.5 - 5.0)
+        pathWidth: 48,           // px (24 - 104)
+        objectSize: 100,         // % (75 - 150)
+        theme: 'yellow-black',   // 'yellow-black' | 'white-blue' | 'cyan-black' | 'realistic'
+        customPerimeterColor: '',// optional hex override
+        language: 'bi'           // 'zh' | 'en' | 'bi'
+      };
+
+      let settings = loadSettings();
+
+      function loadSettings() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+          }
+        } catch (e) {
+          console.warn('Could not load settings:', e);
+        }
+        return { ...DEFAULT_SETTINGS };
+      }
+
+      function saveSettings() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+        } catch (e) {
+          console.warn('Could not save settings:', e);
+        }
+      }
+
+      /* ===================================================================
+         2. BILINGUAL TEXT DICTIONARY
+         =================================================================== */
+      const SHAPES = ['square', 'rectangle', 'triangle'];
+      const SHAPE_NAMES = {
+        square:    { zh: '正方形', en: 'Square' },
+        rectangle: { zh: '長方形', en: 'Rectangle' },
+        triangle:  { zh: '三角形', en: 'Triangle' }
+      };
+
+      function t(zh, en) {
+        if (settings.language === 'zh') return zh;
+        if (settings.language === 'en') return en;
+        return `${zh} / ${en}`;
+      }
+
+      function shapeLabel(shapeType) {
+        const s = SHAPE_NAMES[shapeType];
+        return t(s.zh, s.en);
+      }
+
+      /* ===================================================================
+         3. WEB AUDIO API (GENTLE SOUND EFFECTS)
+         =================================================================== */
+      let audioCtx = null;
+
+      function unlockAudio() {
+        try {
+          if (!audioCtx) {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (AudioContextClass) audioCtx = new AudioContextClass();
+          }
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume();
+          }
+        } catch (e) {
+          console.warn('AudioContext error:', e);
+        }
+      }
+
+      function playTone(freq, duration = 0.14, type = 'sine', volume = 0.14) {
+        if (!audioCtx) return;
+        try {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + duration);
+        } catch (e) {}
+      }
+
+      function playVictoryChime() {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, idx) => {
+          setTimeout(() => playTone(n, 0.28, 'triangle', 0.18), idx * 110);
+        });
+      }
+
+      function playEdgeLockChime(count) {
+        const base = 440 + count * 75;
+        playTone(base, 0.18, 'triangle', 0.16);
+        setTimeout(() => playTone(base * 1.25, 0.22, 'sine', 0.15), 90);
+      }
+
+      /* ===================================================================
+         4. WEB SPEECH API (TTS WITH ANTI-OVERLAP)
+         =================================================================== */
+      let voicesLoaded = [];
+      function refreshVoices() {
+        if ('speechSynthesis' in window) {
+          voicesLoaded = window.speechSynthesis.getVoices() || [];
+        }
+      }
+      if ('speechSynthesis' in window) {
+        refreshVoices();
+        window.speechSynthesis.onvoiceschanged = refreshVoices;
+      }
+
+      function pickVoice(langPrefix) {
+        if (!voicesLoaded.length) refreshVoices();
+        if (langPrefix === 'zh') {
+          return (
+            voicesLoaded.find(v => v.lang.toLowerCase().startsWith('zh-hk')) ||
+            voicesLoaded.find(v => v.lang.toLowerCase().startsWith('zh-tw')) ||
+            voicesLoaded.find(v => v.lang.toLowerCase().startsWith('zh')) ||
+            null
+          );
+        }
+        return (
+          voicesLoaded.find(v => v.lang.toLowerCase().startsWith('en-us')) ||
+          voicesLoaded.find(v => v.lang.toLowerCase().startsWith('en-gb')) ||
+          voicesLoaded.find(v => v.lang.toLowerCase().startsWith('en')) ||
+          null
+        );
+      }
+
+      function speak(zhText, enText) {
+        if (!('speechSynthesis' in window) || !gameState.started) return;
+        try {
+          window.speechSynthesis.cancel();
+          const queue = [];
+          if (settings.language === 'zh' || settings.language === 'bi') {
+            queue.push({ text: zhText, lang: 'zh-HK', voice: pickVoice('zh') });
+          }
+          if (settings.language === 'en' || settings.language === 'bi') {
+            queue.push({ text: enText, lang: 'en-US', voice: pickVoice('en') });
+          }
+          queue.forEach(item => {
+            const utter = new SpeechSynthesisUtterance(item.text);
+            utter.lang = item.lang;
+            if (item.voice) utter.voice = item.voice;
+            utter.rate = 0.95;
+            utter.pitch = 1.0;
+            window.speechSynthesis.speak(utter);
+          });
+        } catch (e) {
+          console.warn('TTS error:', e);
+        }
+      }
+
+      /* ===================================================================
+         5. GAME STATE & GEOMETRY
+         =================================================================== */
+      const gameState = {
+        started: false,
+        settingsOpen: false,
+        level: 1,                     // 1, 2, or 3
+        shape: 'square',              // 'square' | 'rectangle' | 'triangle'
+        completedLevels: { 1: false, 2: false, 3: false },
+        levelComplete: false,
+
+        // Pointer / Eye Gaze position (viewport coordinates)
+        pointerX: -200,
+        pointerY: -200,
+        canvasX: -200,
+        canvasY: -200,
+
+        // Button dwell tracking
+        hoveredBtn: null,
+        btnDwellStart: 0,
+
+        // Level 1 state
+        lvl1Dwelling: false,
+        lvl1DwellElapsed: 0,
+
+        // Level 2 state
+        lvl2EdgesFound: [],           // boolean[]
+        lvl2ActiveEdge: -1,
+        lvl2EdgeDwellElapsed: 0,
+
+        // Level 3 state
+        lvl3SegmentsCount: 120,
+        lvl3Traced: [],               // boolean[] of length 120
+        lvl3StartIdx: -1,
+        lvl3LastIdx: -1,
+        lvl3Progress: 0,              // 0 to 1
+        lvl3LastTickTime: 0,
+
+        // Idle Shining Hint (2-second rule)
+        lastValidInteractionTime: performance.now(),
+        hintActive: false,
+        lastHintAudioTime: 0,
+
+        // Center-hover gentle warning
+        centerHoverTime: 0,
+        lastCenterWarnTime: 0,
+
+        // Fireworks particles
+        particles: [],
+
+        // Current polygon vertices in canvas coordinates
+        vertices: [],
+        microPoints: []               // 120 sampled points along perimeter for Level 3
+      };
+
+      /* ===================================================================
+         6. DOM ELEMENTS
+         =================================================================== */
+      const canvas = document.getElementById('game-canvas');
+      const ctx = canvas.getContext('2d');
+      const stageContainer = document.getElementById('stage-container');
+      const eyeCursor = document.getElementById('eye-cursor');
+      const eyeProgressRing = document.getElementById('eye-progress-ring');
+      const startOverlay = document.getElementById('start-overlay');
+      const settingsModal = document.getElementById('settings-modal');
+      const celebrationPanel = document.getElementById('celebration-panel');
+      const level3WidthBar = document.getElementById('level3-width-bar');
+      const centerHintToast = document.getElementById('center-hint-toast');
+
+      const EYE_RING_CIRCUMFERENCE = 2 * Math.PI * 38; // ~238.76
+
+      /* ===================================================================
+         7. GEOMETRY HELPERS (POLYGON, DISTANCE TO SEGMENT, POINT IN POLY)
+         =================================================================== */
+      function computeShapeGeometry() {
+        const w = canvas.width;
+        const h = canvas.height;
+        const cx = w / 2;
+        const cy = h / 2 - (gameState.level === 3 ? 20 : 0);
+
+        // Safe bounding box so shape never clips even at 150% size + 104px pathWidth
+        const margin = Math.max(70, settings.pathWidth * 0.7 + 44);
+        const maxHalfW = Math.max(80, (w / 2) - margin);
+        const maxHalfH = Math.max(80, (h / 2) - margin - (gameState.level === 3 ? 28 : 10));
+
+        const scaleFactor = settings.objectSize / 100;
+        const baseRadius = Math.min(maxHalfW, maxHalfH) * 0.68 * scaleFactor;
+        const clampedR = Math.min(baseRadius, Math.min(maxHalfW, maxHalfH));
+
+        let verts = [];
+        if (gameState.shape === 'square') {
+          const half = clampedR * 0.92;
+          verts = [
+            { x: cx - half, y: cy - half },
+            { x: cx + half, y: cy - half },
+            { x: cx + half, y: cy + half },
+            { x: cx - half, y: cy + half }
+          ];
+        } else if (gameState.shape === 'rectangle') {
+          const halfW = Math.min(maxHalfW, clampedR * 1.28);
+          const halfH = Math.min(maxHalfH, clampedR * 0.72);
+          verts = [
+            { x: cx - halfW, y: cy - halfH },
+            { x: cx + halfW, y: cy - halfH },
+            { x: cx + halfW, y: cy + halfH },
+            { x: cx - halfW, y: cy + halfH }
+          ];
+        } else {
+          // Equilateral-style Triangle
+          const halfW = Math.min(maxHalfW, clampedR * 1.08);
+          const topY = cy - Math.min(maxHalfH, clampedR * 0.95);
+          const botY = cy + Math.min(maxHalfH, clampedR * 0.85);
+          verts = [
+            { x: cx, y: topY },
+            { x: cx + halfW, y: botY },
+            { x: cx - halfW, y: botY }
+          ];
+        }
+
+        gameState.vertices = verts;
+        buildMicroSegments(verts, gameState.lvl3SegmentsCount);
+      }
+
+      function buildMicroSegments(verts, totalSegs) {
+        const edges = [];
+        let totalLen = 0;
+        for (let i = 0; i < verts.length; i++) {
+          const a = verts[i];
+          const b = verts[(i + 1) % verts.length];
+          const len = Math.hypot(b.x - a.x, b.y - a.y);
+          edges.push({ a, b, len });
+          totalLen += len;
+        }
+
+        const pts = [];
+        for (let s = 0; s < totalSegs; s++) {
+          let targetDist = (s / totalSegs) * totalLen;
+          for (let e of edges) {
+            if (targetDist <= e.len || e === edges[edges.length - 1]) {
+              const ratio = e.len > 0 ? Math.min(1, Math.max(0, targetDist / e.len)) : 0;
+              pts.push({
+                x: e.a.x + (e.b.x - e.a.x) * ratio,
+                y: e.a.y + (e.b.y - e.a.y) * ratio
+              });
+              break;
+            }
+            targetDist -= e.len;
+          }
+        }
+        gameState.microPoints = pts;
+      }
+
+      function distToSegment(px, py, ax, ay, bx, by) {
+        const dx = bx - ax;
+        const dy = by - ay;
+        const lenSq = dx * dx + dy * dy;
+        if (lenSq === 0) return Math.hypot(px - ax, py - ay);
+        let tVal = ((px - ax) * dx + (py - ay) * dy) / lenSq;
+        tVal = Math.max(0, Math.min(1, tVal));
+        const projX = ax + tVal * dx;
+        const projY = ay + tVal * dy;
+        return Math.hypot(px - projX, py - projY);
+      }
+
+      function getClosestEdge(px, py) {
+        let minDist = Infinity;
+        let closestIdx = -1;
+        const verts = gameState.vertices;
+        for (let i = 0; i < verts.length; i++) {
+          const a = verts[i];
+          const b = verts[(i + 1) % verts.length];
+          const d = distToSegment(px, py, a.x, a.y, b.x, b.y);
+          if (d < minDist) {
+            minDist = d;
+            closestIdx = i;
+          }
+        }
+        return { edgeIdx: closestIdx, dist: minDist };
+      }
+
+      function pointInPolygon(px, py, verts) {
+        let inside = false;
+        for (let i = 0, j = verts.length - 1; i < verts.length; j = i++) {
+          const xi = verts[i].x, yi = verts[i].y;
+          const xj = verts[j].x, yj = verts[j].y;
+          const intersect = ((yi > py) !== (yj > py)) &&
+            (px < (xj - xi) * (py - yi) / ((yj - yi) || 0.0001) + xi);
+          if (intersect) inside = !inside;
+        }
+        return inside;
+      }
+
+      function getClosestMicroSegment(px, py) {
+        let minDist = Infinity;
+        let bestIdx = -1;
+        const pts = gameState.microPoints;
+        for (let i = 0; i < pts.length; i++) {
+          const d = Math.hypot(px - pts[i].x, py - pts[i].y);
+          if (d < minDist) {
+            minDist = d;
+            bestIdx = i;
+          }
+        }
+        return { idx: bestIdx, dist: minDist };
+      }
+
+      /* ===================================================================
+         8. LEVEL SETUP & PROMPTS
+         =================================================================== */
+      function getPromptStrings() {
+        const sZh = SHAPE_NAMES[gameState.shape].zh;
+        const sEn = SHAPE_NAMES[gameState.shape].en;
+        if (gameState.level === 1) {
+          return {
+            zh: `請凝視這個${sZh}外圍的周界！`,
+            en: `Look at the outer perimeter of this ${sEn}!`
+          };
+        } else if (gameState.level === 2) {
+          const count = gameState.vertices.length;
+          return {
+            zh: `請找出${sZh}周界的每一條邊，共有 ${count} 條邊！`,
+            en: `Find all ${count} outer edges of this ${sEn}'s perimeter!`
+          };
+        } else {
+          return {
+            zh: `請沿著${sZh}的周界，用眼睛走完一圈！`,
+            en: `Follow the perimeter of this ${sEn} all the way around for one full round!`
+          };
+        }
+      }
+
+      function startLevel(levelNum, forceNewShape = true) {
+        gameState.level = levelNum;
+        gameState.levelComplete = false;
+        celebrationPanel.classList.add('hidden');
+        gameState.particles = [];
+
+        if (forceNewShape) {
+          const others = SHAPES.filter(s => s !== gameState.shape);
+          gameState.shape = others[Math.floor(Math.random() * others.length)];
+        }
+
+        computeShapeGeometry();
+
+        // Reset level-specific state
+        gameState.lvl1Dwelling = false;
+        gameState.lvl1DwellElapsed = 0;
+
+        gameState.lvl2EdgesFound = new Array(gameState.vertices.length).fill(false);
+        gameState.lvl2ActiveEdge = -1;
+        gameState.lvl2EdgeDwellElapsed = 0;
+
+        gameState.lvl3Traced = new Array(gameState.lvl3SegmentsCount).fill(false);
+        gameState.lvl3StartIdx = -1;
+        gameState.lvl3LastIdx = -1;
+        gameState.lvl3Progress = 0;
+
+        // Reset idle timer
+        resetIdleTimer();
+
+        // Show/hide Level 3 quick width bar
+        level3WidthBar.classList.toggle('hidden', levelNum !== 3);
+
+        updateUI();
+        const prompt = getPromptStrings();
+        speak(prompt.zh, prompt.en);
+      }
+
+      function resetIdleTimer() {
+        gameState.lastValidInteractionTime = performance.now();
+        gameState.hintActive = false;
+      }
+
+      function triggerLevelComplete() {
+        if (gameState.levelComplete) return;
+        gameState.levelComplete = true;
+        gameState.completedLevels[gameState.level] = true;
+        gameState.hintActive = false;
+        playVictoryChime();
+        spawnFireworks();
+
+        const sZh = SHAPE_NAMES[gameState.shape].zh;
+        const sEn = SHAPE_NAMES[gameState.shape].en;
+
+        let titleZh, titleEn, descZh, descEn;
+        if (gameState.level === 1) {
+          titleZh = '🎉 太棒了！你找到周界了！';
+          titleEn = 'Awesome! You found the Perimeter!';
+          descZh = `發光的外圍邊線就是這個${sZh}的周界！`;
+          descEn = `The glowing outer boundary is the ${sEn}'s perimeter!`;
+        } else if (gameState.level === 2) {
+          titleZh = '🎉 全部邊都找到了！';
+          titleEn = 'All Edges Found!';
+          descZh = `${sZh}外圍的所有邊連在一起，就組成了完整的周界！`;
+          descEn = `All the outer edges together form the complete perimeter of the ${sEn}!`;
+        } else {
+          titleZh = '🏆 恭喜！成功沿周界走完一圈！';
+          titleEn = 'Congratulations! Full Round Complete!';
+          descZh = `你沿著${sZh}的外圍走了一整圈，這條完整的路線就是周界！`;
+          descEn = `You traced one full round around the ${sEn}. That complete loop is the perimeter!`;
+        }
+
+        document.getElementById('celeb-title').textContent = t(titleZh, titleEn);
+        document.getElementById('celeb-desc').textContent = t(descZh, descEn);
+
+        const nextBtnLbl = document.getElementById('lbl-celeb-next-level');
+        if (gameState.level < 3) {
+          nextBtnLbl.textContent = t('下一關', 'Next Level');
+        } else {
+          nextBtnLbl.textContent = t('回到第1關', 'Play Again (Level 1)');
+        }
+
+        celebrationPanel.classList.remove('hidden');
+        updateUI();
+        speak(`${titleZh} ${descZh}`, `${titleEn} ${descEn}`);
+      }
+
+      function spawnFireworks() {
+        const cx = canvas.width / 2;
+        const cy = canvas.height / 2;
+        const colors = ['#ffe600', '#00ff88', '#38bdf8', '#ff6b6b', '#ffffff'];
+        for (let i = 0; i < 65; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 2.5 + Math.random() * 6.5;
+          gameState.particles.push({
+            x: cx + (Math.random() - 0.5) * 140,
+            y: cy + (Math.random() - 0.5) * 140,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 1.5,
+            size: 4 + Math.random() * 6,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            alpha: 1
+          });
+        }
+      }
+
+      /* ===================================================================
+         9. UI SYNCHRONIZATION
+         =================================================================== */
+      function applyTheme() {
+        document.body.classList.remove('theme-yellow-black', 'theme-white-blue', 'theme-cyan-black', 'theme-realistic');
+        document.body.classList.add(`theme-${settings.theme}`);
+
+        document.querySelectorAll('.theme-btn').forEach(btn => {
+          btn.classList.toggle('active-level', btn.dataset.theme === settings.theme);
+        });
+      }
+
+      function getPerimeterColor() {
+        if (settings.customPerimeterColor) return settings.customPerimeterColor;
+        if (settings.theme === 'white-blue') return '#38bdf8';
+        if (settings.theme === 'cyan-black') return '#00f5ff';
+        if (settings.theme === 'realistic') return '#facc15';
+        return '#ffe600';
+      }
+
+      function updateUI() {
+        applyTheme();
+
+        // Top Navigation Labels
+        document.getElementById('lbl-lvl-1').textContent = t('第1關：認識周界', 'L1: Discover');
+        document.getElementById('lbl-lvl-2').textContent = t('第2關：尋找每條邊', 'L2: Find Edges');
+        document.getElementById('lbl-lvl-3').textContent = t('第3關：沿周界走一圈', 'L3: Full Round');
+
+        document.getElementById('lbl-lang-btn').textContent =
+          settings.language === 'zh' ? '繁體中文' : settings.language === 'en' ? 'English' : '雙語';
+        document.getElementById('lbl-replay-btn').textContent = t('重播語音', 'Replay');
+        document.getElementById('lbl-new-shape-btn').textContent = t('換個圖形', 'New Shape');
+        document.getElementById('lbl-settings-btn').textContent = t('設定', 'Settings');
+        document.getElementById('lbl-quick-width').textContent = t('路徑寬度：', 'Path Width:');
+        document.getElementById('lbl-celeb-next-shape').textContent = t('下一個圖形', 'Next Shape');
+
+        // Active Level & Completion Checkmarks
+        [1, 2, 3].forEach(lvl => {
+          const btn = document.getElementById(`nav-lvl-${lvl}`);
+          btn.classList.toggle('active-level', gameState.level === lvl);
+          const check = btn.querySelector('.lvl-check');
+          check.classList.toggle('hidden', !gameState.completedLevels[lvl]);
+        });
+
+        // Shape Badge & Prompt
+        document.getElementById('shape-badge').textContent = shapeLabel(gameState.shape);
+        const prompt = getPromptStrings();
+        document.getElementById('prompt-text').textContent = t(prompt.zh, prompt.en);
+
+        // Status Badge
+        const statusEl = document.getElementById('status-badge');
+        if (gameState.level === 1) {
+          const pct = Math.min(100, Math.round((gameState.lvl1DwellElapsed / settings.dwellTime) * 100));
+          statusEl.textContent = gameState.levelComplete
+            ? t('已完成 ✓', 'Completed ✓')
+            : t(`凝視進度：${pct}%`, `Dwell: ${pct}%`);
+        } else if (gameState.level === 2) {
+          const found = gameState.lvl2EdgesFound.filter(Boolean).length;
+          const total = gameState.vertices.length;
+          statusEl.textContent = t(`已找到邊數：${found} / ${total}`, `Edges Found: ${found} / ${total}`);
+        } else {
+          const pct = Math.round(gameState.lvl3Progress * 100);
+          statusEl.textContent = t(`進度：${pct}%`, `Progress: ${pct}%`);
+        }
+
+        // Settings Controls Sync
+        document.getElementById('slider-dwell').value = settings.dwellTime;
+        document.getElementById('val-dwell').textContent = `${settings.dwellTime.toFixed(1)}s`;
+        document.getElementById('slider-path-width').value = settings.pathWidth;
+        document.getElementById('val-path-width').textContent = `${settings.pathWidth}px`;
+        document.getElementById('slider-size').value = settings.objectSize;
+        document.getElementById('val-size').textContent = `${settings.objectSize}%`;
+        document.getElementById('input-custom-color').value = getPerimeterColor();
+
+        document.querySelectorAll('.quick-width-btn, .settings-width-btn').forEach(btn => {
+          btn.classList.toggle('active-level', Number(btn.dataset.pathPreset) === settings.pathWidth);
+        });
+        document.querySelectorAll('.lang-btn').forEach(btn => {
+          btn.classList.toggle('active-level', btn.dataset.lang === settings.language);
+        });
+      }
+
+      /* ===================================================================
+         10. CANVAS RENDERING (REALISTIC TEXTURES + HIGH CONTRAST)
+         =================================================================== */
+      function drawShapeInterior(verts) {
+        ctx.save();
+        ctx.beginPath();
+        verts.forEach((v, i) => (i === 0 ? ctx.moveTo(v.x, v.y) : ctx.lineTo(v.x, v.y)));
+        ctx.closePath();
+        ctx.clip();
+
+        const isRealistic = settings.theme === 'realistic';
+
+        // Compute bounding box
+        const xs = verts.map(v => v.x);
+        const ys = verts.map(v => v.y);
+        const minX = Math.min(...xs), maxX = Math.max(...xs);
+        const minY = Math.min(...ys), maxY = Math.max(...ys);
+
+        if (gameState.shape === 'square') {
+          // Wooden Picture Frame / Tile Interior
+          if (isRealistic) {
+            const grad = ctx.createLinearGradient(minX, minY, maxX, maxY);
+            grad.addColorStop(0, '#92400e');
+            grad.addColorStop(0.5, '#b45309');
+            grad.addColorStop(1, '#78350f');
+            ctx.fillStyle = grad;
+            ctx.fillRect(minX, minY, maxX - minX, maxY - minY);
+
+            // Subtle wood grain lines
+            ctx.strokeStyle = 'rgba(255, 235, 200, 0.14)';
+            ctx.lineWidth = 2;
+            for (let y = minY; y < maxY; y += 14) {
+              ctx.beginPath();
+              ctx.moveTo(minX, y);
+              ctx.lineTo(maxX, y + 6);
+              ctx.stroke();
+            }
+            // Inner picture mat
+            const inset = 34;
+            ctx.fillStyle = '#fef3c7';
+            ctx.fillRect(minX + inset, minY + inset, (maxX - minX) - inset * 2, (maxY - minY) - inset * 2);
+            ctx.strokeStyle = '#78350f';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(minX + inset, minY + inset, (maxX - minX) - inset * 2, (maxY - minY) - inset * 2);
+          } else {
+            ctx.fillStyle = 'rgba(255,255,255,0.06)';
+            ctx.fillRect(minX, minY, maxX - minX, maxY - minY);
+            // Subtle tile grid pattern
+            ctx.strokeStyle = 'rgba(255,255,255,0.09)';
+            ctx.lineWidth = 2;
+            const step = 36;
+            for (let x = minX; x < maxX; x += step) {
+              ctx.beginPath(); ctx.moveTo(x, minY); ctx.lineTo(x, maxY); ctx.stroke();
+            }
+            for (let y = minY; y < maxY; y += step) {
+              ctx.beginPath(); ctx.moveTo(minX, y); ctx.lineTo(maxX, y); ctx.stroke();
+            }
+          }
+        } else if (gameState.shape === 'rectangle') {
+          // Classroom Chalkboard Interior
+          if (isRealistic) {
+            ctx.fillStyle = '#14532d';
+            ctx.fillRect(minX, minY, maxX - minX, maxY - minY);
+            // Soft chalk dust texture
+            ctx.fillStyle = 'rgba(255,255,255,0.05)';
+            ctx.beginPath();
+            ctx.ellipse((minX + maxX) / 2, (minY + maxY) / 2, (maxX - minX) * 0.35, (maxY - minY) * 0.25, 0, 0, Math.PI * 2);
+            ctx.fill();
+            // Wooden inner trim
+            ctx.strokeStyle = '#92400e';
+            ctx.lineWidth = 22;
+            ctx.strokeRect(minX + 11, minY + 11, (maxX - minX) - 22, (maxY - minY) - 22);
+          } else {
+            ctx.fillStyle = 'rgba(255,255,255,0.06)';
+            ctx.fillRect(minX, minY, maxX - minX, maxY - minY);
+            // Diagonal hatch
+            ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+            ctx.lineWidth = 2;
+            for (let d = -maxY; d < maxX; d += 30) {
+              ctx.beginPath();
+              ctx.moveTo(minX + d, minY);
+              ctx.lineTo(minX + d + (maxY - minY), maxY);
+              ctx.stroke();
+            }
+          }
+        } else {
+          // Wooden Tangram / Traffic Sign Triangle Interior
+          if (isRealistic) {
+            const grad = ctx.createLinearGradient(minX, minY, maxX, maxY);
+            grad.addColorStop(0, '#d97706');
+            grad.addColorStop(1, '#92400e');
+            ctx.fillStyle = grad;
+            ctx.fillRect(minX, minY, maxX - minX, maxY - minY);
+            // Wood grain
+            ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+            ctx.lineWidth = 2;
+            for (let y = minY; y < maxY; y += 16) {
+              ctx.beginPath(); ctx.moveTo(minX, y); ctx.lineTo(maxX, y); ctx.stroke();
+            }
+          } else {
+            ctx.fillStyle = 'rgba(255,255,255,0.06)';
+            ctx.fillRect(minX, minY, maxX - minX, maxY - minY);
+            // Subtle dots
+            ctx.fillStyle = 'rgba(255,255,255,0.12)';
+            for (let x = minX + 18; x < maxX; x += 28) {
+              for (let y = minY + 18; y < maxY; y += 28) {
+                ctx.beginPath(); ctx.arc(x, y, 2.5, 0, Math.PI * 2); ctx.fill();
+              }
+            }
+          }
+        }
+
+        // Center label reminding that the inside is NOT the perimeter
+        const cx = verts.reduce((s, v) => s + v.x, 0) / verts.length;
+        const cy = verts.reduce((s, v) => s + v.y, 0) / verts.length;
+        ctx.fillStyle = isRealistic ? 'rgba(0,0,0,0.45)' : 'rgba(255,255,255,0.22)';
+        ctx.font = '800 22px "Noto Sans TC", Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(t('內部', 'Inside'), cx, cy);
+
+        ctx.restore();
+      }
+
+      function renderScene(now) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const verts = gameState.vertices;
+        if (!verts.length) return;
+
+        const perimColor = getPerimeterColor();
+        const successColor = '#00ff88';
+        const pulse = 0.5 + 0.5 * Math.sin(now * 0.008); // Smooth shining pulse for idle hint
+
+        // 1. Draw shape interior
+        drawShapeInterior(verts);
+
+        // 2. Render Level-Specific Perimeter
+        if (gameState.level === 1) {
+          const baseWidth = Math.max(16, settings.pathWidth * 0.45);
+          const progress = gameState.levelComplete ? 1 : Math.min(1, gameState.lvl1DwellElapsed / settings.dwellTime);
+
+          // Dark figure-ground halo
+          ctx.save();
+          ctx.beginPath();
+          verts.forEach((v, i) => (i === 0 ? ctx.moveTo(v.x, v.y) : ctx.lineTo(v.x, v.y)));
+          ctx.closePath();
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+          ctx.lineWidth = baseWidth + 10;
+          ctx.stroke();
+
+          // Base perimeter stroke
+          ctx.strokeStyle = gameState.levelComplete ? successColor : perimColor;
+          ctx.lineWidth = baseWidth;
+          if (gameState.hintActive && !gameState.levelComplete) {
+            ctx.shadowColor = perimColor;
+            ctx.shadowBlur = 18 + pulse * 30;
+            ctx.lineWidth = baseWidth + pulse * 8;
+          }
+          ctx.stroke();
+
+          // Progressive glowing overlay while dwelling
+          if (progress > 0 && !gameState.levelComplete) {
+            ctx.shadowColor = successColor;
+            ctx.shadowBlur = 24;
+            ctx.strokeStyle = successColor;
+            ctx.lineWidth = baseWidth + 4;
+            ctx.globalAlpha = 0.35 + progress * 0.65;
+            ctx.stroke();
+          }
+          ctx.restore();
+
+        } else if (gameState.level === 2) {
+          const edgeWidth = Math.max(16, settings.pathWidth * 0.45);
+
+          for (let i = 0; i < verts.length; i++) {
+            const a = verts[i];
+            const b = verts[(i + 1) % verts.length];
+            const isFound = gameState.lvl2EdgesFound[i];
+            const isActive = gameState.lvl2ActiveEdge === i && !isFound;
+
+            ctx.save();
+            // Dark halo
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+            ctx.lineWidth = edgeWidth + 10;
+            ctx.stroke();
+
+            // Edge stroke
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            if (isFound) {
+              ctx.strokeStyle = successColor;
+              ctx.lineWidth = edgeWidth + 2;
+              ctx.shadowColor = successColor;
+              ctx.shadowBlur = 18;
+            } else {
+              ctx.strokeStyle = perimColor;
+              ctx.lineWidth = edgeWidth;
+              ctx.setLineDash([18, 12]);
+              if (gameState.hintActive) {
+                ctx.shadowColor = perimColor;
+                ctx.shadowBlur = 16 + pulse * 28;
+                ctx.lineWidth = edgeWidth + pulse * 7;
+              }
+            }
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Active dwell highlight on this edge
+            if (isActive) {
+              const p = Math.min(1, gameState.lvl2EdgeDwellElapsed / settings.dwellTime);
+              ctx.strokeStyle = '#ffffff';
+              ctx.lineWidth = edgeWidth + 6;
+              ctx.globalAlpha = 0.3 + p * 0.7;
+              ctx.stroke();
+            }
+
+            // Checkmark badge at midpoint of found edge
+            if (isFound) {
+              const mx = (a.x + b.x) / 2;
+              const my = (a.y + b.y) / 2;
+              ctx.fillStyle = successColor;
+              ctx.strokeStyle = '#000000';
+              ctx.lineWidth = 4;
+              ctx.beginPath();
+              ctx.arc(mx, my, 20, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+              ctx.fillStyle = '#000000';
+              ctx.font = '900 22px Inter, sans-serif';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText('✓', mx, my + 1);
+            }
+            ctx.restore();
+          }
+
+          // Corner nodes separating edges
+          verts.forEach(v => {
+            ctx.save();
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(v.x, v.y, Math.max(12, edgeWidth * 0.55), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+          });
+
+        } else if (gameState.level === 3) {
+          const trackW = settings.pathWidth;
+
+          // 1. Dark corridor halo
+          ctx.save();
+          ctx.beginPath();
+          verts.forEach((v, i) => (i === 0 ? ctx.moveTo(v.x, v.y) : ctx.lineTo(v.x, v.y)));
+          ctx.closePath();
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+          ctx.lineWidth = trackW + 10;
+          ctx.stroke();
+
+          // 2. Un-traced track corridor
+          ctx.strokeStyle = perimColor;
+          ctx.globalAlpha = gameState.hintActive ? (0.35 + pulse * 0.45) : 0.32;
+          ctx.lineWidth = trackW;
+          if (gameState.hintActive) {
+            ctx.shadowColor = perimColor;
+            ctx.shadowBlur = 16 + pulse * 26;
+          }
+          ctx.stroke();
+          ctx.restore();
+
+          // 3. Center guide dashed line along the track
+          ctx.save();
+          ctx.beginPath();
+          verts.forEach((v, i) => (i === 0 ? ctx.moveTo(v.x, v.y) : ctx.lineTo(v.x, v.y)));
+          ctx.closePath();
+          ctx.strokeStyle = '#ffffff';
+          ctx.globalAlpha = 0.55;
+          ctx.lineWidth = 4;
+          ctx.setLineDash([12, 12]);
+          ctx.stroke();
+          ctx.restore();
+
+          // 4. Paint already-traversed segments in vivid glowing trail
+          const pts = gameState.microPoints;
+          const n = pts.length;
+          ctx.save();
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = successColor;
+          ctx.lineWidth = Math.max(14, trackW * 0.78);
+          ctx.shadowColor = successColor;
+          ctx.shadowBlur = 18;
+
+          for (let i = 0; i < n; i++) {
+            if (gameState.lvl3Traced[i]) {
+              const p1 = pts[i];
+              const p2 = pts[(i + 1) % n];
+              ctx.beginPath();
+              ctx.moveTo(p1.x, p1.y);
+              ctx.lineTo(p2.x, p2.y);
+              ctx.stroke();
+            }
+          }
+          ctx.restore();
+
+          // 5. Start Flag where student first entered
+          if (gameState.lvl3StartIdx >= 0 && pts[gameState.lvl3StartIdx]) {
+            const sp = pts[gameState.lvl3StartIdx];
+            ctx.save();
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(sp.x, sp.y, 20, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.font = '22px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('🚩', sp.x, sp.y + 1);
+            ctx.restore();
+          }
+        }
+
+        // 3. Draw Fireworks Particles
+        for (let i = gameState.particles.length - 1; i >= 0; i--) {
+          const p = gameState.particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += 0.12;
+          p.alpha -= 0.015;
+          if (p.alpha <= 0) {
+            gameState.particles.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalAlpha = p.alpha;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      /* ===================================================================
+         11. INTERACTION & EYE-GAZE DWELL ENGINE (60FPS LOOP)
+         =================================================================== */
+      function setEyeProgress(ratio) {
+        const clamped = Math.max(0, Math.min(1, ratio));
+        const offset = EYE_RING_CIRCUMFERENCE * (1 - clamped);
+        eyeProgressRing.style.strokeDashoffset = offset;
+        eyeCursor.classList.toggle('dwelling', clamped > 0.01);
+      }
+
+      function updateButtonDwell(now) {
+        const el = document.elementFromPoint(gameState.pointerX, gameState.pointerY);
+        const btn = el ? el.closest('[data-dwellable="true"]') : null;
+
+        // Clear previous button highlight if changed
+        if (gameState.hoveredBtn && gameState.hoveredBtn !== btn) {
+          gameState.hoveredBtn.classList.remove('gaze-hover');
+          const oldBar = gameState.hoveredBtn.querySelector('.dwell-fill-bar');
+          if (oldBar) oldBar.style.width = '0%';
+          gameState.hoveredBtn = null;
+          gameState.btnDwellStart = 0;
+        }
+
+        if (btn) {
+          if (gameState.hoveredBtn !== btn) {
+            gameState.hoveredBtn = btn;
+            gameState.btnDwellStart = now;
+            btn.classList.add('gaze-hover');
+            playTone(520, 0.06, 'sine', 0.06);
+          }
+          const elapsed = (now - gameState.btnDwellStart) / 1000;
+          const ratio = Math.min(1, elapsed / settings.dwellTime);
+          const bar = btn.querySelector('.dwell-fill-bar');
+          if (bar) bar.style.width = `${ratio * 100}%`;
+          setEyeProgress(ratio);
+
+          if (ratio >= 1) {
+            // Trigger click cleanly and reset
+            btn.click();
+            if (bar) bar.style.width = '0%';
+            btn.classList.remove('gaze-hover');
+            gameState.hoveredBtn = null;
+            gameState.btnDwellStart = 0;
+            setEyeProgress(0);
+          }
+          return true; // Pointer is over a UI button
+        }
+        return false;
+      }
+
+      function showCenterWarning(now) {
+        centerHintToast.textContent = t(
+          '這是圖形的中間，請看外圍的邊線（周界）！',
+          "That's the middle! Look at the outer edge (Perimeter)!"
+        );
+        centerHintToast.style.opacity = '1';
+        if (now - gameState.lastCenterWarnTime > 4500) {
+          gameState.lastCenterWarnTime = now;
+          playTone(260, 0.14, 'sine', 0.08);
+          speak('這是圖形的中間，請看外圍的邊線！', "That's the middle! Look at the outer edge!");
+        }
+      }
+
+      function hideCenterWarning() {
+        centerHintToast.style.opacity = '0';
+      }
+
+      let lastFrameTime = performance.now();
+
+      function gameLoop(now) {
+        const dt = Math.min(0.1, (now - lastFrameTime) / 1000);
+        lastFrameTime = now;
+
+        // 1. Check UI Button Dwell first
+        const overButton = updateButtonDwell(now);
+
+        // 2. Game Canvas Interaction (only when started, not in settings, not over button, not complete)
+        if (gameState.started && !gameState.settingsOpen && !overButton && !gameState.levelComplete) {
+          const hitTolerance = Math.max(24, settings.pathWidth * 0.58);
+          const { edgeIdx, dist } = getClosestEdge(gameState.canvasX, gameState.canvasY);
+          const onPerimeter = dist <= hitTolerance;
+          const insideShape = !onPerimeter && pointInPolygon(gameState.canvasX, gameState.canvasY, gameState.vertices);
+
+          if (insideShape) {
+            gameState.centerHoverTime += dt;
+            if (gameState.centerHoverTime > 0.45) {
+              showCenterWarning(now);
+            }
+          } else {
+            gameState.centerHoverTime = 0;
+            hideCenterWarning();
+          }
+
+          let validTargetHit = false;
+          let dwellRatio = 0;
+
+          if (gameState.level === 1) {
+            if (onPerimeter) {
+              validTargetHit = true;
+              if (!gameState.lvl1Dwelling) {
+                gameState.lvl1Dwelling = true;
+                playTone(480, 0.08, 'sine', 0.09);
+              }
+              gameState.lvl1DwellElapsed += dt;
+              dwellRatio = gameState.lvl1DwellElapsed / settings.dwellTime;
+              if (gameState.lvl1DwellElapsed >= settings.dwellTime) {
+                triggerLevelComplete();
+              }
+            } else {
+              gameState.lvl1Dwelling = false;
+              gameState.lvl1DwellElapsed = Math.max(0, gameState.lvl1DwellElapsed - dt * 1.5);
+              dwellRatio = gameState.lvl1DwellElapsed / settings.dwellTime;
+            }
+
+          } else if (gameState.level === 2) {
+            if (onPerimeter && edgeIdx >= 0 && !gameState.lvl2EdgesFound[edgeIdx]) {
+              validTargetHit = true;
+              if (gameState.lvl2ActiveEdge !== edgeIdx) {
+                gameState.lvl2ActiveEdge = edgeIdx;
+                gameState.lvl2EdgeDwellElapsed = 0;
+                playTone(480, 0.08, 'sine', 0.09);
+              }
+              gameState.lvl2EdgeDwellElapsed += dt;
+              dwellRatio = gameState.lvl2EdgeDwellElapsed / settings.dwellTime;
+
+              if (gameState.lvl2EdgeDwellElapsed >= settings.dwellTime) {
+                gameState.lvl2EdgesFound[edgeIdx] = true;
+                gameState.lvl2ActiveEdge = -1;
+                gameState.lvl2EdgeDwellElapsed = 0;
+                const foundCount = gameState.lvl2EdgesFound.filter(Boolean).length;
+                playEdgeLockChime(foundCount);
+                updateUI();
+
+                if (foundCount === gameState.vertices.length) {
+                  triggerLevelComplete();
+                }
+              }
+            } else {
+              gameState.lvl2ActiveEdge = -1;
+              gameState.lvl2EdgeDwellElapsed = 0;
+            }
+
+          } else if (gameState.level === 3) {
+            const { idx, dist: segDist } = getClosestMicroSegment(gameState.canvasX, gameState.canvasY);
+            const n = gameState.lvl3SegmentsCount;
+            if (segDist <= hitTolerance && idx >= 0) {
+              if (gameState.lvl3StartIdx === -1) {
+                // First touch on perimeter sets Start Flag
+                gameState.lvl3StartIdx = idx;
+                gameState.lvl3LastIdx = idx;
+                gameState.lvl3Traced[idx] = true;
+                validTargetHit = true;
+                playTone(540, 0.1, 'sine', 0.1);
+              } else {
+                // Compute shortest circular step from lastIdx to idx
+                let diff = idx - gameState.lvl3LastIdx;
+                if (diff > n / 2) diff -= n;
+                if (diff < -n / 2) diff += n;
+
+                // Forgiving continuous saccade window (max 12 segments along perimeter)
+                if (Math.abs(diff) <= 12) {
+                  validTargetHit = true;
+                  const steps = Math.abs(diff);
+                  const dir = diff >= 0 ? 1 : -1;
+                  let newlyMarked = false;
+                  for (let s = 0; s <= steps; s++) {
+                    const seg = (gameState.lvl3LastIdx + dir * s + n) % n;
+                    if (!gameState.lvl3Traced[seg]) {
+                      gameState.lvl3Traced[seg] = true;
+                      newlyMarked = true;
+                    }
+                  }
+                  gameState.lvl3LastIdx = idx;
+
+                  const tracedCount = gameState.lvl3Traced.filter(Boolean).length;
+                  gameState.lvl3Progress = tracedCount / n;
+
+                  if (newlyMarked && now - gameState.lvl3LastTickTime > 120) {
+                    gameState.lvl3LastTickTime = now;
+                    playTone(420 + gameState.lvl3Progress * 420, 0.06, 'sine', 0.08);
+                  }
+
+                  if (gameState.lvl3Progress >= 0.94) {
+                    gameState.lvl3Traced.fill(true);
+                    gameState.lvl3Progress = 1;
+                    triggerLevelComplete();
+                  }
+                }
+              }
+              dwellRatio = gameState.lvl3Progress;
+            }
+          }
+
+          setEyeProgress(dwellRatio);
+
+          if (validTargetHit) {
+            resetIdleTimer();
+            updateUI();
+          } else {
+            // 2-Second Idle Shining Hint & Audio Cue
+            const idleMs = now - gameState.lastValidInteractionTime;
+            if (idleMs >= 2000) {
+              gameState.hintActive = true;
+              if (now - gameState.lastHintAudioTime >= 7000) {
+                gameState.lastHintAudioTime = now;
+                if (gameState.level === 1) {
+                  speak('請看發光的外圍邊線！', 'Look at the glowing outer edge!');
+                } else if (gameState.level === 2) {
+                  speak('請看閃閃發光的邊線，找出還未完成的邊！', 'Look at the glowing edge to find the remaining sides!');
+                } else {
+                  speak('請沿著發光的路線繼續走完一圈！', 'Keep following the glowing path around the shape!');
+                }
+              }
+            }
+          }
+        } else if (!overButton) {
+          setEyeProgress(0);
+          hideCenterWarning();
+        }
+
+        // 3. Render Canvas
+        renderScene(now);
+
+        requestAnimationFrame(gameLoop);
+      }
+
+      /* ===================================================================
+         12. EVENT LISTENERS (POINTER, RESIZE, KEYBOARD, CONTROLS)
+         =================================================================== */
+      function handlePointerMove(clientX, clientY) {
+        gameState.pointerX = clientX;
+        gameState.pointerY = clientY;
+        eyeCursor.style.left = `${clientX}px`;
+        eyeCursor.style.top = `${clientY}px`;
+
+        const rect = canvas.getBoundingClientRect();
+        gameState.canvasX = clientX - rect.left;
+        gameState.canvasY = clientY - rect.top;
+      }
+
+      window.addEventListener('pointermove', (e) => handlePointerMove(e.clientX, e.clientY));
+      window.addEventListener('touchmove', (e) => {
+        if (e.touches.length > 0) {
+          handlePointerMove(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: true });
+      window.addEventListener('touchstart', (e) => {
+        if (e.touches.length > 0) {
+          handlePointerMove(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: true });
+
+      function resizeCanvas() {
+        const rect = stageContainer.getBoundingClientRect();
+        canvas.width = Math.max(300, Math.floor(rect.width));
+        canvas.height = Math.max(240, Math.floor(rect.height));
+        computeShapeGeometry();
+      }
+      window.addEventListener('resize', resizeCanvas);
+
+      // Keyboard Shortcuts (Space or R to Replay Audio)
+      window.addEventListener('keydown', (e) => {
+        if (!gameState.started) return;
+        if (e.code === 'Space' || e.key === 'r' || e.key === 'R') {
+          e.preventDefault();
+          const p = getPromptStrings();
+          speak(p.zh, p.en);
+        }
+      });
+
+      // Start Game Button
+      document.getElementById('btn-start-game').addEventListener('click', () => {
+        unlockAudio();
+        gameState.started = true;
+        startOverlay.classList.add('hidden');
+        resizeCanvas();
+        startLevel(1, false);
+      });
+
+      // Top Navigation Level Buttons
+      [1, 2, 3].forEach(lvl => {
+        document.getElementById(`nav-lvl-${lvl}`).addEventListener('click', () => {
+          startLevel(lvl, true);
+        });
+      });
+
+      // Language Cycle Button
+      document.getElementById('btn-lang').addEventListener('click', () => {
+        const order = ['bi', 'zh', 'en'];
+        const nextIdx = (order.indexOf(settings.language) + 1) % order.length;
+        settings.language = order[nextIdx];
+        saveSettings();
+        updateUI();
+        const p = getPromptStrings();
+        speak(p.zh, p.en);
+      });
+
+      // Replay Audio Button
+      document.getElementById('btn-replay-audio').addEventListener('click', () => {
+        const p = getPromptStrings();
+        speak(p.zh, p.en);
+      });
+
+      // New Random Shape Button
+      document.getElementById('btn-new-shape').addEventListener('click', () => {
+        startLevel(gameState.level, true);
+      });
+
+      // Celebration Buttons
+      document.getElementById('btn-celeb-next-shape').addEventListener('click', () => {
+        startLevel(gameState.level, true);
+      });
+      document.getElementById('btn-celeb-next-level').addEventListener('click', () => {
+        const nextLvl = gameState.level < 3 ? gameState.level + 1 : 1;
+        startLevel(nextLvl, true);
+      });
+
+      // Settings Modal Open / Close
+      document.getElementById('btn-settings').addEventListener('click', () => {
+        gameState.settingsOpen = true;
+        settingsModal.classList.remove('hidden');
+        updateUI();
+      });
+      document.getElementById('btn-close-settings').addEventListener('click', () => {
+        gameState.settingsOpen = false;
+        settingsModal.classList.add('hidden');
+        resetIdleTimer();
+      });
+
+      // Settings: Dwell Time
+      const sliderDwell = document.getElementById('slider-dwell');
+      sliderDwell.addEventListener('input', () => {
+        settings.dwellTime = parseFloat(sliderDwell.value);
+        saveSettings();
+        updateUI();
+      });
+      document.getElementById('btn-dwell-minus').addEventListener('click', () => {
+        settings.dwellTime = Math.max(0.5, +(settings.dwellTime - 0.5).toFixed(1));
+        saveSettings(); updateUI();
+      });
+      document.getElementById('btn-dwell-plus').addEventListener('click', () => {
+        settings.dwellTime = Math.min(5.0, +(settings.dwellTime + 0.5).toFixed(1));
+        saveSettings(); updateUI();
+      });
+
+      // Settings: Path Width (Slider + Presets + Quick Bar)
+      const sliderWidth = document.getElementById('slider-path-width');
+      function setPathWidth(val) {
+        settings.pathWidth = Math.max(24, Math.min(104, val));
+        saveSettings();
+        computeShapeGeometry();
+        updateUI();
+      }
+      sliderWidth.addEventListener('input', () => setPathWidth(parseInt(sliderWidth.value, 10)));
+      document.getElementById('btn-width-minus').addEventListener('click', () => setPathWidth(settings.pathWidth - 8));
+      document.getElementById('btn-width-plus').addEventListener('click', () => setPathWidth(settings.pathWidth + 8));
+      document.querySelectorAll('[data-path-preset]').forEach(btn => {
+        btn.addEventListener('click', () => setPathWidth(parseInt(btn.dataset.pathPreset, 10)));
+      });
+
+      // Settings: Object Size
+      const sliderSize = document.getElementById('slider-size');
+      function setObjectSize(val) {
+        settings.objectSize = Math.max(75, Math.min(150, val));
+        saveSettings();
+        computeShapeGeometry();
+        updateUI();
+      }
+      sliderSize.addEventListener('input', () => setObjectSize(parseInt(sliderSize.value, 10)));
+      document.getElementById('btn-size-minus').addEventListener('click', () => setObjectSize(settings.objectSize - 10));
+      document.getElementById('btn-size-plus').addEventListener('click', () => setObjectSize(settings.objectSize + 10));
+
+      // Settings: Theme & Custom Color
+      document.querySelectorAll('.theme-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          settings.theme = btn.dataset.theme;
+          settings.customPerimeterColor = '';
+          saveSettings();
+          updateUI();
+        });
+      });
+      document.getElementById('input-custom-color').addEventListener('input', (e) => {
+        settings.customPerimeterColor = e.target.value;
+        saveSettings();
+        updateUI();
+      });
+      document.getElementById('btn-reset-color').addEventListener('click', () => {
+        settings.customPerimeterColor = '';
+        saveSettings();
+        updateUI();
+      });
+
+      // Settings: Language Buttons
+      document.querySelectorAll('.lang-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          settings.language = btn.dataset.lang;
+          saveSettings();
+          updateUI();
+        });
+      });
+
+      /* ===================================================================
+         13. INITIALIZATION
+         =================================================================== */
+      window.onload = function () {
+        resizeCanvas();
+        updateUI();
+        requestAnimationFrame(gameLoop);
+      };
+    })();
+  </script>
+</body>
+</html>
